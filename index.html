@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAB-ASSET PRO — LABORATORIOS NACIONALES GRUPO COCEI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        background: #ffffff;
+        padding: 16px;
+      }
+    }
+    .line-clamp-1 {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+
+  <!-- NOTIFICACIONES TOAST -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[120] bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <h3 id="confirm-title" class="text-sm font-bold text-slate-900">Confirmar acción</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Cancelar</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE ACCESO -->
+  <div id="auth-screen" class="min-h-screen bg-white flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-6 border-b border-slate-200 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">LABORATORIOS NACIONALES GRUPO COCEI</span>
+          <span id="auth-mode-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-slate-200 bg-slate-50 text-slate-700">SHA-256 + Multi-Sede</span>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight text-slate-900">LAB-ASSET PRO</h1>
+        <p class="text-xs text-slate-500">Inventario, mantenimientos, incidencias y control de calidad QS6.</p>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+          <button type="button" id="tab-login" class="py-2 text-xs font-bold rounded-md bg-white text-slate-900 border border-slate-200">Iniciar Sesión</button>
+          <button type="button" id="tab-setup-admin" class="py-2 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900">Configurar Admin</button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <label for="workspace-input" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Workspace ID</label>
+            <input id="workspace-input" type="text" value="laboratorios-nacionales-grupo-cocei" class="w-full bg-transparent font-mono text-xs font-semibold text-slate-900 focus:outline-none mt-0.5" />
+          </div>
+          <button type="button" id="btn-change-workspace" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">Aplicar</button>
+        </div>
+
+        <form id="login-form" class="space-y-3">
+          <div>
+            <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Usuario o Correo</label>
+            <input id="login-email" type="text" value="admin" placeholder="admin o correo@cocei.mx" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-900" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
+            <input id="login-password" type="password" value="admin123" placeholder="••••••••" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-900" />
+          </div>
+          <button type="submit" id="btn-submit-login" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Entrar al Sistema</button>
+          <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 text-center">
+            Credenciales iniciales: <span class="font-mono font-semibold text-slate-700">admin</span> / <span class="font-mono font-semibold text-slate-700">admin123</span>
+          </div>
+        </form>
+
+        <form id="setup-admin-form" class="hidden space-y-3">
+          <div><label for="setup-org" class="block text-xs font-semibold text-slate-700 mb-1">Organización</label><input id="setup-org" type="text" value="LABORATORIOS NACIONALES GRUPO COCEI" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label for="setup-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Administrador</label><input id="setup-name" type="text" required placeholder="Dirección / Coordinación GRUPO COCEI" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label for="setup-email" class="block text-xs font-semibold text-slate-700 mb-1">Usuario o Correo</label><input id="setup-email" type="text" required placeholder="admin@cocei.mx" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" /></div>
+          <div><label for="setup-password" class="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label><input id="setup-password" type="password" required placeholder="••••••••" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" /></div>
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Guardar Administrador y Entrar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row bg-white">
+    <aside class="lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold text-slate-900 tracking-tight truncate">LAB-ASSET PRO</div>
+          <div id="sidebar-org-name" class="text-[11px] text-slate-500 truncate">LABORATORIOS NACIONALES GRUPO COCEI</div>
+        </div>
+        <button type="button" id="mobile-menu-toggle" class="lg:hidden px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700">Menú</button>
+      </div>
+
+      <nav id="sidebar-nav-container" class="hidden lg:flex flex-col p-3 gap-1 flex-1 overflow-y-auto text-xs">
+        <button type="button" data-view="dashboard" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-semibold bg-slate-900 text-white"><span>1. Panel Ejecutivo</span></button>
+        <button type="button" data-view="inventory" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>2. Inventario Maestro</span><span id="nav-eq-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">0</span></button>
+        <button type="button" data-view="similarity" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>3. Docs por Modelo</span></button>
+        <button type="button" data-view="maintenance" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>4. Mantenimientos</span><span id="nav-pm-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">0</span></button>
+        <button type="button" data-view="worksheets" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>5. Hojas de Trabajo</span></button>
+        <button type="button" data-view="incidents" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>6. Incidencias &amp; KPI</span><span id="nav-incident-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900">0</span></button>
+        <button type="button" data-view="cloud" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>7. Respaldo, Drive &amp; PC</span></button>
+        <button type="button" data-view="qr" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>8. Centro QR</span></button>
+        <button type="button" data-view="bulk" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>9. Carga Masiva Excel</span></button>
+        <button type="button" id="nav-users-btn" data-view="users" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>10. Usuarios y Roles</span></button>
+        <button type="button" data-view="qc" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>11. Control Calidad QS6</span></button>
+        <button type="button" data-view="history" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100"><span>12. Historial Bajas/Cambios</span><span id="nav-history-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900">0</span></button>
+
+        <div class="mt-auto pt-4 border-t border-slate-200 space-y-2">
+          <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div id="current-user-name" class="text-xs font-bold text-slate-900 truncate">Administrador</div>
+            <div id="current-user-role" class="text-[11px] text-slate-500 truncate">Administrador Principal</div>
+            <div id="current-user-site" class="text-[10px] text-indigo-700 font-semibold truncate mt-0.5">Todas las unidades</div>
+          </div>
+          <button type="button" id="btn-logout" class="w-full py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800">Cerrar Sesión</button>
+        </div>
+      </nav>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0 bg-white">
+      <header class="bg-white border-b border-slate-200 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+        <div class="relative flex-1 max-w-md min-w-[200px]">
+          <input id="global-search-input" type="text" placeholder="Buscar folio, número económico, serie, unidad médica o ubicación..." class="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-slate-900 focus:bg-white" />
+          <div id="global-search-results" class="hidden absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden z-50 max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" data-view="cloud" id="sync-status-pill" class="nav-jump px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-slate-700 font-semibold">Persistencia Local Activa</button>
+          <button type="button" data-view="cloud" id="gdrive-status-pill" class="nav-jump px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 font-semibold"><span id="gdrive-status-text">Drive: Sin vincular</span></button>
+          <button type="button" id="btn-open-new-equipment" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">+ Nuevo Equipo</button>
+        </div>
+      </header>
+
+      <main class="p-4 lg:p-6 space-y-6 flex-1">
+
+        <!-- 1. PANEL EJECUTIVO -->
+        <section id="view-dashboard" class="view-section space-y-6">
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 text-white p-5 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-blue-200">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Indicadores en Tiempo Real
+              </div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">Panel Ejecutivo de KPIs — Grupo COCEI</h2>
+              <p class="text-xs text-blue-100/80">Disponibilidad operativa, cumplimiento preventivo, incidencias SLA 72h, QS6 y expediente digital.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-alert-pm-wa" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">WhatsApp Mtto</button>
+              <button type="button" id="btn-alert-inc-mail" class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition">Correo SLA</button>
+              <button type="button" id="btn-export-kpi-excel" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold shadow transition">Descargar KPI (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 rounded-2xl border border-emerald-200 shadow-sm cursor-pointer space-y-2.5" onclick="window.appActions.jumpToInventoryFilter('Operativo')">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-emerald-900">Disponibilidad Operativa</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">ACTIVOS</span></div>
+              <div class="flex items-end justify-between"><div id="kpi-availability" class="text-3xl font-extrabold text-emerald-700">0%</div><div id="kpi-operational-count" class="text-xs font-bold text-emerald-800">0 / 0 activos</div></div>
+              <div class="w-full h-2 bg-emerald-100 rounded-full overflow-hidden"><div id="kpi-availability-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500" style="width:0%"></div></div>
+            </div>
+            <div class="bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 rounded-2xl border border-blue-200 shadow-sm cursor-pointer space-y-2.5" onclick="window.appActions.switchView('maintenance')">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-900">Cumplimiento Preventivo</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800">PM</span></div>
+              <div class="flex items-end justify-between"><div id="kpi-pm-compliance" class="text-3xl font-extrabold text-blue-700">0%</div><div id="kpi-pm-detail" class="text-xs font-bold text-blue-800">0 al día</div></div>
+              <div class="w-full h-2 bg-blue-100 rounded-full overflow-hidden"><div id="kpi-pm-bar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-500" style="width:0%"></div></div>
+            </div>
+            <div class="bg-gradient-to-br from-rose-50 via-white to-orange-50 p-5 rounded-2xl border border-rose-200 shadow-sm cursor-pointer space-y-2.5" onclick="window.appActions.switchView('incidents')">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-rose-900">Incidencias Abiertas (SLA 72h)</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">SLA</span></div>
+              <div class="flex items-end justify-between"><div id="kpi-open-incidents" class="text-3xl font-extrabold text-rose-600">0</div><span id="kpi-critical-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white">0 Críticas</span></div>
+            </div>
+            <div class="bg-gradient-to-br from-violet-50 via-white to-purple-50 p-5 rounded-2xl border border-violet-200 shadow-sm cursor-pointer space-y-2.5" onclick="window.appActions.switchView('similarity')">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-violet-900">Expediente Digital</span><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800">DOCS</span></div>
+              <div class="flex items-end justify-between"><div id="kpi-docs-pct" class="text-3xl font-extrabold text-violet-700">0%</div><div id="kpi-docs-detail" class="text-xs font-bold text-violet-800">0 / 0</div></div>
+              <div id="kpi-media-total" class="text-[11px] text-violet-700/80 font-medium">0 fotos · 0 PDFs</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"><h3 class="text-xs font-extrabold text-slate-800 mb-3">Estado de Equipos</h3><div class="h-56"><canvas id="chart-status"></canvas></div></div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2"><h3 class="text-xs font-extrabold text-slate-800 mb-3">Equipos por Unidad Médica</h3><div class="h-56"><canvas id="chart-sites"></canvas></div></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 bg-amber-50 border-b border-amber-200"><h3 class="text-xs font-extrabold text-amber-900">Mantenimientos Próximos o Vencidos (<span id="dash-pm-days-label">≤ 30 días</span>)</h3></div>
+              <div id="dashboard-pm-alerts" class="divide-y divide-slate-100 max-h-72 overflow-y-auto p-2"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 bg-rose-50 border-b border-rose-200"><h3 class="text-xs font-extrabold text-rose-900">Incidencias Activas (SLA 72h)</h3></div>
+              <div id="dashboard-incident-alerts" class="divide-y divide-slate-100 max-h-72 overflow-y-auto p-2"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. INVENTARIO MAESTRO -->
+        <section id="view-inventory" class="view-section hidden space-y-4">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div><h2 class="text-base font-extrabold text-slate-900">Inventario Maestro de Activos Clínicos</h2><p id="inventory-count-label" class="text-xs text-slate-500">Mostrando 0 equipos</p></div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <button type="button" id="btn-view-cards" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">Tarjetas</button>
+                <button type="button" id="btn-view-table" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">Tabla</button>
+                <button type="button" id="btn-print-filtered-qr" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">QR Filtrados</button>
+                <button type="button" id="btn-export-inv-excel" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold">Exportar Excel</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <input id="filter-search" type="text" placeholder="Folio, económico, serie..." class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs" />
+              <select id="filter-hq" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs"><option value="">Todas las Sedes</option></select>
+              <select id="filter-site" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs"><option value="">Todas las Unidades</option></select>
+              <select id="filter-model" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs"><option value="">Todos los Modelos</option></select>
+              <select id="filter-status" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                <option value="">Todos los Estados</option><option value="Operativo">Operativo</option><option value="En Mantenimiento">En Mantenimiento</option><option value="Fuera de Servicio / Incidencia">Fuera de Servicio / Incidencia</option><option value="En Resguardo / Stock">En Resguardo / Stock</option>
+              </select>
+            </div>
+          </div>
+          <div id="inventory-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          <div id="inventory-table-wrapper" class="hidden bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr><th class="py-3 px-4 font-bold">Folio</th><th class="py-3 px-4 font-bold">Equipo</th><th class="py-3 px-4 font-bold">Serie</th><th class="py-3 px-4 font-bold">Unidad</th><th class="py-3 px-4 font-bold">Estado</th><th class="py-3 px-4 font-bold">Próx. Mtto</th><th class="py-3 px-4 font-bold text-right">Acciones</th></tr>
+              </thead>
+              <tbody id="inventory-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. DOCUMENTACIÓN POR MODELO -->
+        <section id="view-similarity" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+            <h2 class="text-base font-extrabold text-slate-900">Documentación Agrupada por Modelo</h2>
+            <div id="similarity-groups-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-slate-200 text-xs">
+              <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <select id="sim-model-select" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
+                <select id="sim-doc-type" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"><option>Manual de Usuario</option><option>Manual de Servicio</option><option>Certificado de Calibración</option></select>
+                <input id="sim-pdfs-input" type="file" accept=".pdf,application/pdf" multiple class="w-full" />
+                <input id="sim-photos-input" type="file" accept="image/*" multiple class="w-full" />
+                <button type="button" id="btn-apply-similarity-doc" class="w-full py-2.5 rounded-lg bg-slate-900 text-white font-bold">Aplicar al Modelo</button>
+              </div>
+              <div id="sim-matched-list" class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200 max-h-80 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MANTENIMIENTOS -->
+        <section id="view-maintenance" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-base font-extrabold text-slate-900">Calendario de Mantenimientos</h2>
+              <div class="flex items-center gap-2 text-xs">
+                <input id="pm-alert-days-input" type="number" min="1" max="365" value="30" class="w-16 px-2 py-1 rounded border border-slate-300 text-center font-bold" />
+                <button type="button" id="btn-save-pm-alert-days" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Aplicar</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="py-3 px-4">Folio</th><th class="py-3 px-4">Equipo</th><th class="py-3 px-4">Unidad</th><th class="py-3 px-4">Próx. Mtto</th><th class="py-3 px-4">Semáforo</th><th class="py-3 px-4 text-right">Acción</th></tr></thead>
+                <tbody id="maintenance-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. HOJAS DE TRABAJO -->
+        <section id="view-worksheets" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+            <div class="flex justify-between items-center">
+              <h2 class="text-base font-extrabold text-slate-900">Hojas de Trabajo con Firma Digital &amp; PDF</h2>
+              <button type="button" id="btn-open-new-worksheet" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">+ Nueva Hoja</button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="py-3 px-4">Orden</th><th class="py-3 px-4">Fecha</th><th class="py-3 px-4">Equipo</th><th class="py-3 px-4">Tipo</th><th class="py-3 px-4">Ingeniero</th><th class="py-3 px-4 text-right">Documento</th></tr></thead>
+                <tbody id="worksheets-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. INCIDENCIAS -->
+        <section id="view-incidents" class="view-section hidden space-y-4">
+          <div class="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200">
+            <h2 class="text-base font-extrabold text-slate-900">Incidencias SLA 72h</h2>
+            <button type="button" id="btn-open-new-incident" class="px-4 py-2 rounded-lg bg-rose-700 text-white text-xs font-bold">+ Reportar Incidencia</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2"><div class="text-xs font-bold">Abiertas (<span id="kanban-count-open">0</span>)</div><div id="kanban-col-open" class="space-y-2"></div></div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2"><div class="text-xs font-bold">En Atención (<span id="kanban-count-progress">0</span>)</div><div id="kanban-col-progress" class="space-y-2"></div></div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2"><div class="text-xs font-bold">Resueltas (<span id="kanban-count-resolved">0</span>)</div><div id="kanban-col-resolved" class="space-y-2"></div></div>
+          </div>
+        </section>
+
+        <!-- 7. RESPALDO, DRIVE & PC -->
+        <section id="view-cloud" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4 text-xs">
+            <h2 class="text-base font-extrabold text-slate-900">Respaldo, Google Drive y PC</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+                <div class="font-bold">Respaldo JSON / Restaurar</div>
+                <button type="button" id="btn-export-json-backup" class="px-3 py-2 rounded-lg bg-slate-900 text-white font-bold">Descargar .json</button>
+                <input id="pc-upload-input" type="file" accept=".json,.jacson" class="block text-xs" />
+              </div>
+              <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+                <div class="font-bold">Google Drive OAuth 2.0</div>
+                <input id="gdrive-client-id" type="text" placeholder="Client ID de Google Cloud" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+                <div class="flex gap-2">
+                  <button type="button" id="btn-connect-gdrive" class="px-3 py-2 rounded-lg bg-slate-900 text-white font-bold">Conectar</button>
+                  <button type="button" id="btn-gdrive-sync-now" class="px-3 py-2 rounded-lg border border-slate-300 font-bold">Subir Respaldo</button>
+                </div>
+                <label class="flex items-center gap-2"><input id="gdrive-auto-sync" type="checkbox" checked /> Sincronización automática</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. CENTRO QR -->
+        <section id="view-qr" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4 text-xs">
+            <h2 class="text-base font-extrabold text-slate-900">Centro QR y Cámara</h2>
+            <div class="flex gap-2">
+              <input id="qr-manual-folio" type="text" placeholder="Folio o serie" class="flex-1 px-3 py-2 rounded-lg border border-slate-300" />
+              <button type="button" id="btn-qr-manual-lookup" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">Buscar</button>
+            </div>
+            <div id="qr-reader-container" class="rounded-xl overflow-hidden border bg-slate-900 min-h-[200px]"></div>
+            <div class="flex gap-2">
+              <button type="button" id="btn-start-camera" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">Activar Cámara</button>
+              <button type="button" id="btn-stop-camera" class="hidden px-4 py-2 rounded-lg bg-rose-700 text-white font-bold">Detener</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. CARGA MASIVA EXCEL -->
+        <section id="view-bulk" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-3 text-xs">
+            <h2 class="text-base font-extrabold text-slate-900">Carga Masiva Excel / CSV</h2>
+            <button type="button" id="btn-download-template" class="px-4 py-2 rounded-lg border border-slate-300 font-bold">Descargar Plantilla (.xlsx)</button>
+            <input id="bulk-file-input" type="file" accept=".xlsx,.xls,.csv" class="block" />
+            <div id="bulk-preview-box" class="hidden p-3 bg-slate-50 border rounded-lg flex justify-between items-center">
+              <span id="bulk-preview-summary" class="font-bold"></span>
+              <button type="button" id="btn-confirm-bulk-import" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">Importar</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. USUARIOS Y ROLES -->
+        <section id="view-users" class="view-section hidden space-y-4">
+          <div class="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200">
+            <h2 class="text-base font-extrabold text-slate-900">Usuarios y Roles</h2>
+            <button type="button" id="btn-open-new-user" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">+ Nuevo Usuario</button>
+          </div>
+          <div id="users-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- 11. CONTROL DE CALIDAD QS6 -->
+        <section id="view-qc" class="view-section hidden space-y-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 space-y-4 text-xs">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <h2 class="text-base font-extrabold text-slate-900">Control de Calidad QS6 (PIV)</h2>
+              <input id="qc-period-input" type="month" class="px-3 py-1.5 rounded-lg border border-slate-300 font-bold" />
+            </div>
+            <div class="flex gap-2">
+              <input id="qc-new-lab-input" type="text" placeholder="Agregar laboratorio..." class="px-3 py-1.5 rounded-lg border border-slate-300" />
+              <button type="button" id="btn-qc-add-lab" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">+ Agregar</button>
+              <button type="button" id="btn-export-qc-excel" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Exportar QS6</button>
+            </div>
+            <div class="overflow-x-auto border rounded-xl">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 border-b"><tr><th class="py-2 px-3">Laboratorio</th><th class="py-2 px-2 text-center">Glucosa</th><th class="py-2 px-2 text-center">Urea</th><th class="py-2 px-2 text-center">Creatinina</th><th class="py-2 px-2 text-center">Ác. Úrico</th><th class="py-2 px-2 text-center">Colesterol</th><th class="py-2 px-2 text-center">Triglicéridos</th></tr></thead>
+                <tbody id="qc-results-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. HISTORIAL -->
+        <section id="view-history" class="view-section hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="bg-white p-4 rounded-xl border border-rose-200"><h3 class="font-bold text-rose-900 mb-2">Bajas</h3><div id="history-deletions-list" class="space-y-2"></div></div>
+            <div class="bg-white p-4 rounded-xl border border-indigo-200"><h3 class="font-bold text-indigo-900 mb-2">Cambios / Traslados</h3><div id="history-changes-list" class="space-y-2"></div></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODALES -->
+  <div id="media-viewer-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/80 flex flex-col p-4">
+    <div class="flex items-center justify-between text-white pb-3 border-b border-slate-700">
+      <span id="media-viewer-title" class="text-xs font-bold">Archivo</span>
+      <button type="button" id="btn-close-media-viewer" class="px-3 py-1.5 rounded-lg border border-slate-500 text-xs font-bold">Cerrar</button>
+    </div>
+    <div id="media-viewer-body" class="flex-1 flex items-center justify-center p-4"></div>
+  </div>
+
+  <div id="equipment-drawer" class="hidden fixed inset-0 z-[90] flex justify-end bg-slate-900/35">
+    <div class="bg-white w-full max-w-xl h-full shadow-2xl border-l p-5 space-y-3 overflow-y-auto text-xs">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div><span id="drw-folio" class="font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded"></span><h3 id="drw-title" class="text-sm font-extrabold mt-1"></h3></div>
+        <button type="button" id="btn-close-drawer" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Cerrar</button>
+      </div>
+      <div class="h-44 bg-slate-50 border rounded-xl overflow-hidden flex items-center justify-center"><img id="drw-photo" class="hidden w-full h-full object-cover" /><div id="drw-no-photo" class="text-slate-400">Sin foto</div></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2.5 bg-slate-50 border rounded-lg">No. Eco: <strong id="drw-economic-number"></strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded-lg">Serie: <strong id="drw-serial"></strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded-lg">Unidad: <strong id="drw-site"></strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded-lg">Próx. Mtto: <strong id="drw-next-pm"></strong></div>
+      </div>
+      <div id="drw-qr-container" class="inline-block p-3 border rounded-xl"></div>
+    </div>
+  </div>
+
+  <div id="equipment-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-xl border">
+      <div class="p-4 border-b flex justify-between"><h3 class="text-sm font-extrabold">Equipo</h3><button type="button" class="close-modal text-xs font-bold" data-target="equipment-modal">Cerrar</button></div>
+      <form id="equipment-form" class="p-5 space-y-3 text-xs">
+        <input id="eq-id" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block font-semibold mb-1">Folio Único</label><input id="eq-folio" type="text" readonly class="w-full px-3 py-2 rounded-lg bg-slate-100 border font-mono font-bold" /></div>
+          <div><label class="block font-semibold mb-1">No. Económico *</label><input id="eq-economic-number" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Nombre *</label><input id="eq-name" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Marca *</label><input id="eq-brand" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Modelo *</label><input id="eq-model" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Serie *</label><input id="eq-serial" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Unidad Médica *</label><input id="eq-site" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Ubicación *</label><input id="eq-location" type="text" required class="w-full px-3 py-2 rounded-lg border" /></div>
+          <div><label class="block font-semibold mb-1">Estado</label><select id="eq-status" class="w-full px-3 py-2 rounded-lg border bg-white"><option>Operativo</option><option>En Mantenimiento</option><option>Fuera de Servicio / Incidencia</option><option>En Resguardo / Stock</option></select></div>
+          <div><label class="block font-semibold mb-1">Próx. Mtto</label><input id="eq-next-pm" type="date" class="w-full px-3 py-2 rounded-lg border" /></div>
+        </div>
+        <div><label class="block font-semibold mb-1">Fotografías (compresión automática)</label><input id="eq-photos-input" type="file" accept="image/*" multiple /></div>
+        <div class="flex justify-end gap-2"><button type="button" class="close-modal px-4 py-2 rounded-lg border" data-target="equipment-modal">Cancelar</button><button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 text-white font-bold">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="worksheet-modal" class="hidden fixed inset-0 z-[105] bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-xl w-full p-5 shadow-xl border space-y-3 text-xs">
+      <div class="flex justify-between"><h3 class="text-sm font-extrabold">Nueva Hoja de Trabajo</h3><button type="button" class="close-modal font-bold" data-target="worksheet-modal">Cerrar</button></div>
+      <form id="worksheet-form" class="space-y-3">
+        <select id="ws-equipment-id" class="w-full px-3 py-2 rounded-lg border bg-white"></select>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="ws-type" class="px-3 py-2 rounded-lg border bg-white"><option>Mantenimiento Preventivo</option><option>Mantenimiento Correctivo</option><option>Atención de Incidencia</option></select>
+          <input id="ws-date" type="date" required class="px-3 py-2 rounded-lg border" />
+          <input id="ws-technician" type="text" required placeholder="Ingeniero" class="px-3 py-2 rounded-lg border" />
+          <input id="ws-receiver" type="text" required placeholder="Responsable" class="px-3 py-2 rounded-lg border" />
+        </div>
+        <textarea id="ws-diagnosis" rows="3" required placeholder="Diagnóstico y actividades" class="w-full px-3 py-2 rounded-lg border"></textarea>
+        <div class="flex justify-end gap-2"><button type="button" class="close-modal px-4 py-2 rounded-lg border" data-target="worksheet-modal">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="incident-modal" class="hidden fixed inset-0 z-[105] bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border space-y-3 text-xs">
+      <div class="flex justify-between"><h3 class="text-sm font-extrabold text-rose-800">Reportar Incidencia</h3><button type="button" class="close-modal font-bold" data-target="incident-modal">Cerrar</button></div>
+      <form id="incident-form" class="space-y-3">
+        <select id="inc-equipment-id" class="w-full px-3 py-2 rounded-lg border bg-white"></select>
+        <select id="inc-severity" class="w-full px-3 py-2 rounded-lg border bg-white"><option>Crítica</option><option>Alta</option><option>Media</option></select>
+        <textarea id="inc-description" rows="3" required placeholder="Descripción" class="w-full px-3 py-2 rounded-lg border"></textarea>
+        <div class="flex justify-end gap-2"><button type="button" class="close-modal px-4 py-2 rounded-lg border" data-target="incident-modal">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-rose-700 text-white font-bold">Abrir Ticket</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="user-modal" class="hidden fixed inset-0 z-[105] bg-slate-900/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border space-y-3 text-xs">
+      <div class="flex justify-between"><h3 class="text-sm font-extrabold">Usuario</h3><button type="button" class="close-modal font-bold" data-target="user-modal">Cerrar</button></div>
+      <form id="user-form" class="space-y-3">
+        <input id="usr-name" type="text" required placeholder="Nombre" class="w-full px-3 py-2 rounded-lg border" />
+        <input id="usr-email" type="text" required placeholder="Usuario o correo" class="w-full px-3 py-2 rounded-lg border" />
+        <input id="usr-password" type="password" required placeholder="Contraseña" class="w-full px-3 py-2 rounded-lg border" />
+        <select id="usr-role" class="w-full px-3 py-2 rounded-lg border bg-white"><option>Administrador Principal</option><option>Coordinador</option><option>Químico Responsable</option><option>Ingeniero de Servicio</option><option>Auditor / Lectura</option></select>
+        <input id="usr-site" type="text" value="Todas las unidades" placeholder="Unidad médica" class="w-full px-3 py-2 rounded-lg border" />
+        <div class="flex justify-end gap-2"><button type="button" class="close-modal px-4 py-2 rounded-lg border" data-target="user-modal">Cancelar</button><button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="print-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-xl border">
+      <div class="p-4 border-b flex justify-between"><h3 id="print-modal-title" class="text-sm font-extrabold">Impresión</h3><div class="flex gap-2"><button type="button" id="btn-trigger-window-print" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Imprimir</button><button type="button" class="close-modal px-3 py-1.5 rounded-lg border text-xs font-bold" data-target="print-modal">Cerrar</button></div></div>
+      <div id="print-area" class="p-6"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = 'labasset-cocei-prod';
+    const initialAuthToken = null;
+    const firebaseConfig = {
+  apiKey: "AIzaSyCSpDEn89EGeIeSc-JoSCoNzc8pmQQaVuk",
+  authDomain: "lab-asset-pro.firebaseapp.com",
+  projectId: "lab-asset-pro",
+  storageBucket: "lab-asset-pro.firebasestorage.app",
+  messagingSenderId: "209108847603",
+  appId: "1:209108847603:web:aba490cd47c0bb52b16086",
+  measurementId: "G-MFGJMLH0TB"
+};
+    const SESSION_KEY = 'labasset_pro_session_v2';
+
+    const QC_ANALYTES = ['glucosa', 'urea', 'creatinina', 'acidoUrico', 'colesterol', 'trigliceridos'];
+
+    const state = {
+      workspaceId: 'laboratorios-nacionales-grupo-cocei',
+      orgName: 'LABORATORIOS NACIONALES GRUPO COCEI',
+      currentUser: null,
+      equipments: [],
+      worksheets: [],
+      incidents: [],
+      users: [],
+      deletedEquipments: [],
+      changeHistory: [],
+      meta: { eqSeq: 1, wsSeq: 1, incSeq: 1, pmAlertDays: 30 },
+      qc: { period: new Date().toISOString().slice(0, 7), labs: [], results: {} },
+      inventoryViewMode: 'cards',
+      draftPhotos: [],
+      pendingBulkRows: [],
+      charts: {},
+      qrScanner: null,
+      gdrive: { clientId: '', accessToken: '', autoSync: true, lastSyncAt: '', syncTimer: null }
+    };
+
+    let fbApp = null, auth = null, db = null, fbUser = null, cloudUnsubs = [];
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const todayISO = () => new Date().toISOString().split('T')[0];
+    const daysUntil = (d) => !d ? 999 : Math.ceil((new Date(d + 'T12:00:00').getTime() - Date.now()) / 86400000);
+
+    async function hashPassword(plain) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(plain)));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function compressImage(file, maxW = 900, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const cls = { success: 'bg-emerald-800 text-white', error: 'bg-rose-800 text-white', warning: 'bg-amber-700 text-white', info: 'bg-slate-900 text-white' };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold ${cls[type] || cls.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function customConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        const finish = (v) => { modal.classList.add('hidden'); resolve(v); };
+        document.getElementById('confirm-ok-btn').onclick = () => finish(true);
+        document.getElementById('confirm-cancel-btn').onclick = () => finish(false);
+      });
+    }
+
+    function saveLocalCache() {
+      try {
+        const lightEq = state.equipments.map(e => ({ ...e, photos: [], photoData: '' }));
+        localStorage.setItem(`labasset_cache_${state.workspaceId}`, JSON.stringify({
+          equipments: lightEq, worksheets: state.worksheets, incidents: state.incidents,
+          users: state.users, deletedEquipments: state.deletedEquipments, changeHistory: state.changeHistory,
+          meta: state.meta, qc: state.qc
+        }));
+      } catch (_) {}
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(`labasset_cache_${state.workspaceId}`);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (Array.isArray(d.equipments)) state.equipments = d.equipments;
+        if (Array.isArray(d.worksheets)) state.worksheets = d.worksheets;
+        if (Array.isArray(d.incidents)) state.incidents = d.incidents;
+        if (Array.isArray(d.users)) state.users = d.users;
+        if (Array.isArray(d.deletedEquipments)) state.deletedEquipments = d.deletedEquipments;
+        if (Array.isArray(d.changeHistory)) state.changeHistory = d.changeHistory;
+        if (d.meta) state.meta = { ...state.meta, ...d.meta };
+        if (d.qc) state.qc = { ...state.qc, ...d.qc };
+      } catch (_) {}
+    }
+
+    async function saveRecord(colName, item) {
+      const idx = state[colName].findIndex(x => x.id === item.id);
+      if (idx >= 0) state[colName][idx] = item; else state[colName].push(item);
+      saveLocalCache(); renderAll(); scheduleGoogleDriveSync();
+      if (fbUser && db) {
+        const targetCol = (colName === 'deletedEquipments' || colName === 'changeHistory') ? 'history' : colName;
+        const payload = colName === 'deletedEquipments' ? { ...item, kind: 'deletion' } : colName === 'changeHistory' ? { ...item, kind: 'change' } : item;
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_${targetCol}`, item.id), payload);
+      }
+    }
+
+    async function deleteRecord(colName, id) {
+      state[colName] = state[colName].filter(x => x.id !== id);
+      saveLocalCache(); renderAll(); scheduleGoogleDriveSync();
+      if (fbUser && db) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_${colName}`, id));
+      }
+    }
+
+    async function nextUniqueFolio(prefix, key) {
+      const n = Number(state.meta[key] || 1);
+      state.meta[key] = n + 1;
+      saveLocalCache();
+      if (fbUser && db) await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_meta`, 'counters'), state.meta, { merge: true });
+      return `${prefix}-${String(n).padStart(4, '0')}`;
+    }
+
+    function scheduleGoogleDriveSync() {
+      if (!state.gdrive.autoSync || !state.gdrive.accessToken) return;
+      clearTimeout(state.gdrive.syncTimer);
+      state.gdrive.syncTimer = setTimeout(async () => {
+        const metadata = { name: `LAB_ASSET_${state.workspaceId}_${todayISO()}.json`, mimeType: 'application/json' };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([JSON.stringify({ equipments: state.equipments, worksheets: state.worksheets, incidents: state.incidents, qc: state.qc }, null, 2)], { type: 'application/json' }));
+        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST', headers: { Authorization: `Bearer ${state.gdrive.accessToken}` }, body: form
+        });
+        if (res.ok) {
+          state.gdrive.lastSyncAt = new Date().toLocaleTimeString('es-MX');
+          document.getElementById('gdrive-status-text').textContent = `Drive: ${state.gdrive.lastSyncAt}`;
+        }
+      }, 1200);
+    }
+
+    async function initCloudSync() {
+      if (!firebaseConfig) {
+        document.getElementById('sync-status-pill').textContent = 'Persistencia Local Activa';
+        return;
+      }
+      fbApp = initializeApp(firebaseConfig);
+      auth = getAuth(fbApp);
+      db = getFirestore(fbApp);
+      if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken); else await signInAnonymously(auth);
+      fbUser = auth.currentUser;
+      document.getElementById('sync-status-pill').textContent = 'Nube Multi-Sede Activa';
+      cloudUnsubs.forEach(u => u()); cloudUnsubs = [];
+      const errFn = (e) => console.error('Firestore sync:', e);
+
+      cloudUnsubs.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_equipments`), (s) => {
+        if (!s.empty) { state.equipments = s.docs.map(d => d.data()); saveLocalCache(); renderAll(); }
+      }, errFn));
+      cloudUnsubs.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_worksheets`), (s) => {
+        if (!s.empty) { state.worksheets = s.docs.map(d => d.data()); saveLocalCache(); renderWorksheets(); }
+      }, errFn));
+      cloudUnsubs.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_incidents`), (s) => {
+        if (!s.empty) { state.incidents = s.docs.map(d => d.data()); saveLocalCache(); renderIncidents(); }
+      }, errFn));
+      cloudUnsubs.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_users`), async (s) => {
+        if (!s.empty) { state.users = s.docs.map(d => d.data()); renderUsers(); }
+        else {
+          const hash = await hashPassword('admin123');
+          const admin = { id: 'usr_admin_principal', name: 'Administrador Principal GRUPO COCEI', email: 'admin', passwordHash: hash, role: 'Administrador Principal', site: 'Todas las unidades' };
+          state.users = [admin];
+          await saveRecord('users', admin);
+        }
+      }, errFn));
+      cloudUnsubs.push(onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', `${state.workspaceId}_history`), (s) => {
+        const all = s.docs.map(d => d.data());
+        state.deletedEquipments = all.filter(x => x.kind === 'deletion');
+        state.changeHistory = all.filter(x => x.kind === 'change');
+        renderHistoryView();
+      }, errFn));
+    }
+
+    function isAllSitesUser() {
+      if (!state.currentUser) return false;
+      return state.currentUser.role === 'Administrador Principal' || !state.currentUser.site || state.currentUser.site.toLowerCase().includes('todas');
+    }
+    function getScopedEquipments() {
+      if (isAllSitesUser()) return state.equipments;
+      return state.equipments.filter(e => (e.site || '').toLowerCase() === state.currentUser.site.toLowerCase());
+    }
+    function canEdit() { return state.currentUser && state.currentUser.role !== 'Auditor / Lectura'; }
+    function canDelete() { return state.currentUser && (state.currentUser.role === 'Administrador Principal' || state.currentUser.role === 'Coordinador'); }
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${viewId}`)?.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.view === viewId;
+        b.className = active ? 'nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-semibold bg-slate-900 text-white' : 'nav-btn w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium text-slate-700 hover:bg-slate-100';
+      });
+      if (window.innerWidth < 1024) document.getElementById('sidebar-nav-container')?.classList.add('hidden');
+      if (viewId === 'dashboard') renderDashboard();
+      if (viewId === 'maintenance') renderMaintenance();
+      if (viewId === 'incidents') renderIncidents();
+      if (viewId === 'qc') renderQC();
+    }
+
+    function renderDashboard() {
+      const eqs = getScopedEquipments();
+      const alertDays = Number(state.meta.pmAlertDays || 30);
+      document.getElementById('dash-pm-days-label').textContent = `≤ ${alertDays} días`;
+      const total = eqs.length;
+      const op = eqs.filter(e => e.status === 'Operativo').length;
+      const pct = total ? Math.round((op / total) * 100) : 0;
+      document.getElementById('kpi-availability').textContent = `${pct}%`;
+      document.getElementById('kpi-operational-count').textContent = `${op} / ${total} activos`;
+      document.getElementById('kpi-availability-bar').style.width = `${pct}%`;
+      const overdue = eqs.filter(e => daysUntil(e.nextPm) < 0).length;
+      const pmPct = total ? Math.round(((total - overdue) / total) * 100) : 0;
+      document.getElementById('kpi-pm-compliance').textContent = `${pmPct}%`;
+      document.getElementById('kpi-pm-detail').textContent = `${total - overdue} al día · ${overdue} vencidos`;
+      document.getElementById('kpi-pm-bar').style.width = `${pmPct}%`;
+      const openInc = state.incidents.filter(i => i.status !== 'Resuelta');
+      document.getElementById('kpi-open-incidents').textContent = String(openInc.length);
+      document.getElementById('kpi-critical-badge').textContent = `${openInc.filter(i => i.severity === 'Crítica').length} Críticas`;
+      const withDocs = eqs.filter(e => (e.photos?.length > 0)).length;
+      document.getElementById('kpi-docs-pct').textContent = `${total ? Math.round((withDocs / total) * 100) : 0}%`;
+      document.getElementById('kpi-docs-detail').textContent = `${withDocs} / ${total}`;
+      document.getElementById('nav-eq-count').textContent = String(total);
+
+      document.getElementById('dashboard-pm-alerts').innerHTML = eqs.filter(e => daysUntil(e.nextPm) <= alertDays).map(e => `<div class="p-2.5 flex justify-between text-xs"><div><strong>${esc(e.folio)}</strong> · ${esc(e.brand)} ${esc(e.model)}</div><span class="font-bold text-amber-800">${esc(e.nextPm || 'N/A')}</span></div>`).join('') || `<div class="p-4 text-center text-xs text-slate-400">Sin alertas.</div>`;
+      document.getElementById('dashboard-incident-alerts').innerHTML = openInc.map(i => `<div class="p-2.5 flex justify-between text-xs"><div><strong>${esc(i.ticketNumber)}</strong> · ${esc(i.equipmentName)}</div><span class="font-bold text-rose-700">${esc(i.severity)}</span></div>`).join('') || `<div class="p-4 text-center text-xs text-slate-400">Sin incidencias abiertas.</div>`;
+
+      if (typeof Chart !== 'undefined') {
+        const sc = document.getElementById('chart-status');
+        if (sc) {
+          if (state.charts.status) state.charts.status.destroy();
+          state.charts.status = new Chart(sc, { type: 'doughnut', data: { labels: ['Operativo', 'En Mtto', 'Incidencia', 'Resguardo'], datasets: [{ data: ['Operativo', 'En Mantenimiento', 'Fuera de Servicio / Incidencia', 'En Resguardo / Stock'].map(s => eqs.filter(e => e.status === s).length), backgroundColor: ['#10b981', '#f59e0b', '#e11d48', '#6366f1'] }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '62%' } });
+        }
+        const uc = document.getElementById('chart-sites');
+        if (uc) {
+          const map = {}; eqs.forEach(e => { const k = e.site || 'Sin Unidad'; map[k] = (map[k] || 0) + 1; });
+          if (state.charts.sites) state.charts.sites.destroy();
+          state.charts.sites = new Chart(uc, { type: 'bar', data: { labels: Object.keys(map), datasets: [{ label: 'Equipos', data: Object.values(map), backgroundColor: '#2563eb', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        }
+      }
+    }
+
+    function renderInventory() {
+      const eqs = getScopedEquipments();
+      const q = (document.getElementById('filter-search')?.value || '').toLowerCase().trim();
+      const st = document.getElementById('filter-status')?.value || '';
+      const list = eqs.filter(e => (!st || e.status === st) && (!q || `${e.folio} ${e.economicNumber} ${e.name} ${e.brand} ${e.model} ${e.serial} ${e.site}`.toLowerCase().includes(q)));
+      document.getElementById('inventory-count-label').textContent = `Mostrando ${list.length} de ${eqs.length} equipos`;
+      document.getElementById('inventory-cards-grid').innerHTML = list.length ? list.map(e => `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between">
+          <div class="h-32 bg-slate-50 border-b relative cursor-pointer" onclick="window.appActions.openDrawer('${esc(e.id)}')">
+            ${e.photoData ? `<img src="${e.photoData}" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-400">Sin foto</div>`}
+            <span class="absolute top-2 left-2 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">${esc(e.folio)}</span>
+          </div>
+          <div class="p-4 text-xs space-y-1">
+            <h4 class="font-extrabold text-sm">${esc(e.brand)} ${esc(e.model)}</h4>
+            <div class="text-slate-600">${esc(e.site)} · ${esc(e.location || '')}</div>
+            <div class="text-slate-500">S/N: ${esc(e.serial)} · Próx: ${esc(e.nextPm || 'N/A')}</div>
+          </div>
+          <div class="px-4 py-2 bg-slate-50 border-t flex justify-between text-xs">
+            <button type="button" onclick="window.appActions.openDrawer('${esc(e.id)}')" class="px-2.5 py-1 rounded bg-slate-900 text-white font-semibold">Ficha</button>
+            ${canDelete() ? `<button type="button" onclick="window.appActions.deleteEq('${esc(e.id)}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-700 font-semibold">Baja</button>` : ''}
+          </div>
+        </div>`).join('') : `<div class="col-span-full p-8 text-center text-xs text-slate-400 bg-white rounded-xl border">Sin equipos.</div>`;
+    }
+
+    function renderMaintenance() {
+      const alertDays = Number(state.meta.pmAlertDays || 30);
+      document.getElementById('maintenance-tbody').innerHTML = getScopedEquipments().map(e => {
+        const d = daysUntil(e.nextPm);
+        return `<tr><td class="py-3 px-4 font-mono font-bold">${esc(e.folio)}</td><td class="py-3 px-4">${esc(e.brand)} ${esc(e.model)}</td><td class="py-3 px-4">${esc(e.site)}</td><td class="py-3 px-4 font-bold">${esc(e.nextPm || 'N/A')}</td><td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full font-bold ${d < 0 ? 'bg-rose-100 text-rose-800' : d <= alertDays ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${d < 0 ? 'Vencido' : d <= alertDays ? 'Próximo' : 'Vigente'}</span></td><td class="py-3 px-4 text-right"><button type="button" onclick="window.appActions.openDrawer('${esc(e.id)}')" class="px-2.5 py-1 rounded bg-slate-900 text-white font-bold">Ver</button></td></tr>`;
+      }).join('');
+    }
+
+    function renderWorksheets() {
+      document.getElementById('worksheets-tbody').innerHTML = state.worksheets.length ? state.worksheets.map(w => `<tr><td class="py-3 px-4 font-mono font-bold">${esc(w.orderNumber)}</td><td class="py-3 px-4">${esc(w.date)}</td><td class="py-3 px-4">${esc(w.folio)} · ${esc(w.equipmentName)}</td><td class="py-3 px-4">${esc(w.type)}</td><td class="py-3 px-4">${esc(w.technician)}</td><td class="py-3 px-4 text-right"><button type="button" onclick="window.appActions.exportWorksheetPDF('${esc(w.id)}')" class="px-2.5 py-1 rounded bg-rose-700 text-white font-bold">PDF</button></td></tr>`).join('') : `<tr><td colspan="6" class="p-6 text-center text-slate-400">Sin hojas.</td></tr>`;
+    }
+
+    function exportWorksheetPDF(wsId) {
+      const w = state.worksheets.find(x => x.id === wsId);
+      if (!w || !window.jspdf) { showToast('jsPDF no disponible.', 'error'); return; }
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF();
+      pdf.setFontSize(14); pdf.text(state.orgName, 14, 18);
+      pdf.setFontSize(11); pdf.text(`Orden: ${w.orderNumber} (${w.type})`, 14, 28);
+      pdf.text(`Fecha: ${w.date} · Equipo: ${w.folio} ${w.equipmentName}`, 14, 36);
+      pdf.text(`Ingeniero: ${w.technician} · Responsable: ${w.receiver}`, 14, 44);
+      pdf.text(pdf.splitTextToSize(w.diagnosis || '', 180), 14, 56);
+      pdf.save(`${w.orderNumber}_${w.folio}.pdf`);
+      showToast('PDF exportado.', 'success');
+    }
+
+    function renderIncidents() {
+      const cols = { 'Abierta': document.getElementById('kanban-col-open'), 'En Atención': document.getElementById('kanban-col-progress'), 'Resuelta': document.getElementById('kanban-col-resolved') };
+      Object.values(cols).forEach(el => { if (el) el.innerHTML = ''; });
+      const counts = { 'Abierta': 0, 'En Atención': 0, 'Resuelta': 0 };
+      state.incidents.forEach(inc => {
+        counts[inc.status] = (counts[inc.status] || 0) + 1;
+        const card = document.createElement('div');
+        card.className = 'bg-white p-3 rounded-xl border text-xs space-y-1';
+        card.innerHTML = `<div class="flex justify-between font-bold"><span class="font-mono">${esc(inc.ticketNumber)}</span><span class="text-rose-700">${esc(inc.severity)}</span></div><div>${esc(inc.equipmentName)}</div><p class="text-slate-600">${esc(inc.description)}</p>`;
+        cols[inc.status]?.appendChild(card);
+      });
+      document.getElementById('kanban-count-open').textContent = String(counts['Abierta']);
+      document.getElementById('kanban-count-progress').textContent = String(counts['En Atención']);
+      document.getElementById('kanban-count-resolved').textContent = String(counts['Resuelta']);
+    }
+
+    function renderUsers() {
+      document.getElementById('users-cards-grid').innerHTML = state.users.map(u => `<div class="bg-white p-4 rounded-xl border text-xs space-y-1"><div class="flex justify-between"><strong>${esc(u.name)}</strong><span class="px-2 py-0.5 rounded bg-slate-100 font-bold">${esc(u.role)}</span></div><div class="text-slate-500">${esc(u.email)}</div><div class="text-indigo-700 font-semibold">${esc(u.site || 'Todas las unidades')}</div></div>`).join('');
+    }
+
+    function renderQC() {
+      const labs = state.qc.labs.length ? state.qc.labs : [...new Set(state.equipments.map(e => e.site).filter(Boolean))];
+      document.getElementById('qc-results-tbody').innerHTML = labs.map(lab => {
+        const lr = state.qc.results[lab] || {};
+        return `<tr><td class="py-2 px-3 font-bold">${esc(lab)}</td>${QC_ANALYTES.map(k => `<td class="py-2 px-2 text-center"><input type="number" step="0.01" value="${esc(lr[k] ?? '')}" data-lab="${esc(lab)}" data-k="${k}" class="qc-inp w-16 px-1 py-1 border rounded text-center font-mono" /></td>`).join('')}</tr>`;
+      }).join('');
+      document.querySelectorAll('.qc-inp').forEach(inp => {
+        inp.onchange = () => {
+          const { lab, k } = inp.dataset;
+          if (!state.qc.results[lab]) state.qc.results[lab] = {};
+          state.qc.results[lab][k] = inp.value === '' ? '' : parseFloat(inp.value);
+          saveLocalCache();
+        };
+      });
+    }
+
+    function renderHistoryView() {
+      document.getElementById('history-deletions-list').innerHTML = state.deletedEquipments.map(d => `<div class="p-2.5 rounded bg-rose-50 border border-rose-200"><strong>${esc(d.folio)}</strong> · ${esc(d.brand)} ${esc(d.model)}</div>`).join('') || '<div class="text-slate-400">Sin bajas.</div>';
+      document.getElementById('history-changes-list').innerHTML = state.changeHistory.map(c => `<div class="p-2.5 rounded bg-indigo-50 border border-indigo-200"><strong>${esc(c.folio)}</strong> · ${esc(c.detail)}</div>`).join('') || '<div class="text-slate-400">Sin cambios.</div>';
+    }
+
+    function renderAll() { renderDashboard(); renderInventory(); renderMaintenance(); renderWorksheets(); renderIncidents(); renderUsers(); renderHistoryView(); }
+
+    function enterApp(user) {
+      state.currentUser = user;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ workspaceId: state.workspaceId, user }));
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('current-user-name').textContent = user.name;
+      document.getElementById('current-user-role').textContent = user.role;
+      document.getElementById('current-user-site').textContent = user.site || 'Todas las unidades';
+      document.getElementById('btn-open-new-equipment').classList.toggle('hidden', !canEdit());
+      document.getElementById('nav-users-btn').classList.toggle('hidden', user.role !== 'Administrador Principal');
+      renderAll(); switchView('dashboard');
+    }
+
+    function openDrawer(id) {
+      const e = state.equipments.find(x => x.id === id); if (!e) return;
+      document.getElementById('drw-folio').textContent = e.folio;
+      document.getElementById('drw-title').textContent = `${e.brand} ${e.model}`;
+      document.getElementById('drw-economic-number').textContent = e.economicNumber || 'N/A';
+      document.getElementById('drw-serial').textContent = e.serial;
+      document.getElementById('drw-site').textContent = e.site;
+      document.getElementById('drw-next-pm').textContent = e.nextPm || 'N/A';
+      const pImg = document.getElementById('drw-photo'), noImg = document.getElementById('drw-no-photo');
+      if (e.photoData) { pImg.src = e.photoData; pImg.classList.remove('hidden'); noImg.classList.add('hidden'); }
+      else { pImg.classList.add('hidden'); noImg.classList.remove('hidden'); }
+      const qr = document.getElementById('drw-qr-container'); qr.innerHTML = '';
+      if (typeof QRCode !== 'undefined') new QRCode(qr, { text: `${e.folio}|${e.site}|${e.serial}`, width: 120, height: 120 });
+      document.getElementById('equipment-drawer').classList.remove('hidden');
+    }
+
+    window.appActions = {
+      switchView, openDrawer, exportWorksheetPDF,
+      jumpToInventoryFilter(st) { switchView('inventory'); document.getElementById('filter-status').value = st; renderInventory(); },
+      async deleteEq(id) {
+        if (!canDelete()) { showToast('Sin permiso.', 'error'); return; }
+        const e = state.equipments.find(x => x.id === id);
+        if (!e || !(await customConfirm('Confirmar baja', `¿Dar de baja ${e.folio}?`))) return;
+        await saveRecord('deletedEquipments', { id: `del_${Date.now()}`, folio: e.folio, brand: e.brand, model: e.model, deletedAt: todayISO() });
+        await deleteRecord('equipments', id);
+        showToast('Equipo dado de baja.', 'info');
+      }
+    };
+
+    function bindEvents() {
+      const bindSubmit = (id, fn) => { const el = document.getElementById(id); if (el) el.onsubmit = fn; };
+      const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+
+      document.querySelectorAll('.close-modal').forEach(b => b.onclick = () => document.getElementById(b.dataset.target)?.classList.add('hidden'));
+      bindClick('btn-close-media-viewer', () => document.getElementById('media-viewer-modal').classList.add('hidden'));
+      bindClick('btn-close-drawer', () => document.getElementById('equipment-drawer').classList.add('hidden'));
+      bindClick('mobile-menu-toggle', () => document.getElementById('sidebar-nav-container').classList.toggle('hidden'));
+      bindClick('tab-login', () => { document.getElementById('login-form').classList.remove('hidden'); document.getElementById('setup-admin-form').classList.add('hidden'); });
+      bindClick('tab-setup-admin', () => { document.getElementById('login-form').classList.add('hidden'); document.getElementById('setup-admin-form').classList.remove('hidden'); });
+      document.querySelectorAll('.nav-btn, .nav-jump').forEach(b => b.addEventListener('click', () => { if (b.dataset.view) switchView(b.dataset.view); }));
+
+      bindClick('btn-change-workspace', async () => {
+        state.workspaceId = (document.getElementById('workspace-input').value || '').trim().toLowerCase() || 'laboratorios-nacionales-grupo-cocei';
+        loadLocalCache();
+        await initCloudSync();
+        showToast(`Workspace: ${state.workspaceId}`, 'success');
+      });
+
+      bindSubmit('login-form', async (e) => {
+        e.preventDefault();
+        const email = (document.getElementById('login-email').value || '').trim().toLowerCase();
+        const pass = document.getElementById('login-password').value || '';
+        const passHash = await hashPassword(pass);
+        const user = state.users.find(u => u.email.toLowerCase() === email && (u.passwordHash === passHash || (!u.passwordHash && u.password === pass)));
+        if (!user) { showToast('Credenciales inválidas.', 'error'); return; }
+        if (!user.passwordHash && user.password) { user.passwordHash = passHash; delete user.password; await saveRecord('users', user); }
+        enterApp(user);
+      });
+
+      bindSubmit('setup-admin-form', async (e) => {
+        e.preventDefault();
+        state.orgName = document.getElementById('setup-org').value.trim() || state.orgName;
+        const admin = {
+          id: `usr_${Date.now()}`,
+          name: document.getElementById('setup-name').value.trim(),
+          email: document.getElementById('setup-email').value.trim().toLowerCase(),
+          passwordHash: await hashPassword(document.getElementById('setup-password').value),
+          role: 'Administrador Principal',
+          site: 'Todas las unidades'
+        };
+        await saveRecord('users', admin);
+        enterApp(admin);
+      });
+
+      bindClick('btn-logout', () => { localStorage.removeItem(SESSION_KEY); state.currentUser = null; document.getElementById('app-shell').classList.add('hidden'); document.getElementById('auth-screen').classList.remove('hidden'); });
+
+      bindClick('btn-alert-pm-wa', () => {
+        const venc = getScopedEquipments().filter(e => daysUntil(e.nextPm) < 0).length;
+        window.open(`https://wa.me/?text=${encodeURIComponent(`Alerta Mantenimientos GRUPO COCEI: ${venc} equipo(s) vencidos.`)}`, '_blank');
+      });
+      bindClick('btn-alert-inc-mail', () => {
+        const open = state.incidents.filter(i => i.status !== 'Resuelta').length;
+        window.location.href = `mailto:?subject=${encodeURIComponent('Alerta Incidencias SLA 72h — GRUPO COCEI')}&body=${encodeURIComponent(`Existen ${open} incidencias abiertas.`)}`;
+      });
+
+      bindClick('btn-open-new-equipment', () => {
+        document.getElementById('equipment-form').reset();
+        document.getElementById('eq-id').value = '';
+        document.getElementById('eq-folio').value = `COCEI-EQ-${String(state.meta.eqSeq || 1).padStart(4, '0')}`;
+        state.draftPhotos = [];
+        document.getElementById('equipment-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('eq-photos-input').onchange = async (e) => {
+        for (const f of e.target.files) state.draftPhotos.push({ id: `ph_${Date.now()}`, name: f.name, dataUrl: await compressImage(f, 900, 0.65) });
+        showToast('Fotos comprimidas.', 'info');
+      };
+
+      bindSubmit('equipment-form', async (e) => {
+        e.preventDefault();
+        const folio = await nextUniqueFolio('COCEI-EQ', 'eqSeq');
+        const item = {
+          id: `eq_${Date.now()}`, folio,
+          economicNumber: document.getElementById('eq-economic-number').value.trim(),
+          name: document.getElementById('eq-name').value.trim(),
+          brand: document.getElementById('eq-brand').value.trim(),
+          model: document.getElementById('eq-model').value.trim(),
+          serial: document.getElementById('eq-serial').value.trim(),
+          site: document.getElementById('eq-site').value.trim(),
+          location: document.getElementById('eq-location').value.trim(),
+          status: document.getElementById('eq-status').value,
+          nextPm: document.getElementById('eq-next-pm').value,
+          photos: state.draftPhotos, photoData: state.draftPhotos[0]?.dataUrl || '', createdAt: todayISO()
+        };
+        await saveRecord('equipments', item);
+        document.getElementById('equipment-modal').classList.add('hidden');
+        showToast(`Equipo ${folio} guardado.`, 'success');
+      });
+
+      bindClick('btn-open-new-worksheet', () => {
+        document.getElementById('ws-equipment-id').innerHTML = getScopedEquipments().map(e => `<option value="${esc(e.id)}">${esc(e.folio)} · ${esc(e.brand)} ${esc(e.model)}</option>`).join('');
+        document.getElementById('ws-date').value = todayISO();
+        document.getElementById('worksheet-modal').classList.remove('hidden');
+      });
+
+      bindSubmit('worksheet-form', async (e) => {
+        e.preventDefault();
+        const eq = state.equipments.find(x => x.id === document.getElementById('ws-equipment-id').value); if (!eq) return;
+        const orderNumber = await nextUniqueFolio('OT', 'wsSeq');
+        await saveRecord('worksheets', { id: `ws_${Date.now()}`, orderNumber, equipmentId: eq.id, folio: eq.folio, equipmentName: `${eq.brand} ${eq.model}`, type: document.getElementById('ws-type').value, date: document.getElementById('ws-date').value, technician: document.getElementById('ws-technician').value.trim(), receiver: document.getElementById('ws-receiver').value.trim(), diagnosis: document.getElementById('ws-diagnosis').value.trim() });
+        document.getElementById('worksheet-modal').classList.add('hidden');
+        showToast(`Orden ${orderNumber} guardada.`, 'success');
+      });
+
+      bindClick('btn-open-new-incident', () => {
+        document.getElementById('inc-equipment-id').innerHTML = getScopedEquipments().map(e => `<option value="${esc(e.id)}">${esc(e.folio)} · ${esc(e.brand)} ${esc(e.model)}</option>`).join('');
+        document.getElementById('incident-modal').classList.remove('hidden');
+      });
+
+      bindSubmit('incident-form', async (e) => {
+        e.preventDefault();
+        const eq = state.equipments.find(x => x.id === document.getElementById('inc-equipment-id').value); if (!eq) return;
+        const ticketNumber = await nextUniqueFolio('INC', 'incSeq');
+        await saveRecord('incidents', { id: `inc_${Date.now()}`, ticketNumber, equipmentId: eq.id, folio: eq.folio, equipmentName: `${eq.brand} ${eq.model}`, site: eq.site, severity: document.getElementById('inc-severity').value, description: document.getElementById('inc-description').value.trim(), status: 'Abierta', createdAt: new Date().toISOString() });
+        document.getElementById('incident-modal').classList.add('hidden');
+        showToast(`Incidencia ${ticketNumber} abierta.`, 'warning');
+      });
+
+      bindClick('btn-open-new-user', () => { document.getElementById('user-form').reset(); document.getElementById('user-modal').classList.remove('hidden'); });
+      bindSubmit('user-form', async (e) => {
+        e.preventDefault();
+        await saveRecord('users', { id: `usr_${Date.now()}`, name: document.getElementById('usr-name').value.trim(), email: document.getElementById('usr-email').value.trim().toLowerCase(), passwordHash: await hashPassword(document.getElementById('usr-password').value), role: document.getElementById('usr-role').value, site: document.getElementById('usr-site').value.trim() || 'Todas las unidades' });
+        document.getElementById('user-modal').classList.add('hidden');
+        showToast('Usuario guardado.', 'success');
+      });
+
+      bindClick('btn-export-json-backup', () => {
+        const blob = new Blob([JSON.stringify({ equipments: state.equipments, worksheets: state.worksheets, incidents: state.incidents, qc: state.qc }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `LAB_ASSET_${todayISO()}.json`; a.click();
+      });
+
+      document.getElementById('pc-upload-input').onchange = async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const d = JSON.parse(await f.text());
+        if (Array.isArray(d.equipments)) state.equipments = d.equipments;
+        if (Array.isArray(d.worksheets)) state.worksheets = d.worksheets;
+        if (Array.isArray(d.incidents)) state.incidents = d.incidents;
+        if (d.qc) state.qc = d.qc;
+        saveLocalCache(); renderAll(); showToast('Respaldo importado.', 'success');
+      };
+
+      bindClick('btn-connect-gdrive', () => {
+        const cid = document.getElementById('gdrive-client-id').value.trim();
+        if (!cid || !window.google?.accounts?.oauth2) { showToast('Ingresa un Client ID válido.', 'warning'); return; }
+        google.accounts.oauth2.initTokenClient({
+          client_id: cid, scope: 'https://www.googleapis.com/auth/drive.file',
+          callback: (r) => { if (r.access_token) { state.gdrive.accessToken = r.access_token; document.getElementById('gdrive-status-text').textContent = 'Drive: Conectado'; showToast('Drive vinculado.', 'success'); } }
+        }).requestAccessToken();
+      });
+      bindClick('btn-gdrive-sync-now', scheduleGoogleDriveSync);
+      document.getElementById('gdrive-auto-sync').onchange = (e) => { state.gdrive.autoSync = e.target.checked; };
+
+      bindClick('btn-start-camera', () => {
+        if (typeof Html5Qrcode === 'undefined') return;
+        state.qrScanner = new Html5Qrcode('qr-reader-container');
+        state.qrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, (txt) => {
+          document.getElementById('qr-manual-folio').value = txt.split('|')[0].trim();
+          document.getElementById('btn-stop-camera').click();
+          document.getElementById('btn-qr-manual-lookup').click();
+        }).then(() => { document.getElementById('btn-start-camera').classList.add('hidden'); document.getElementById('btn-stop-camera').classList.remove('hidden'); });
+      });
+      bindClick('btn-stop-camera', () => { if (state.qrScanner) state.qrScanner.stop().catch(() => {}); document.getElementById('btn-stop-camera').classList.add('hidden'); document.getElementById('btn-start-camera').classList.remove('hidden'); });
+      bindClick('btn-qr-manual-lookup', () => {
+        const q = (document.getElementById('qr-manual-folio').value || '').toLowerCase().trim();
+        const eq = getScopedEquipments().find(e => e.folio.toLowerCase().includes(q) || (e.serial || '').toLowerCase().includes(q));
+        if (eq) openDrawer(eq.id); else showToast('No encontrado.', 'warning');
+      });
+
+      bindClick('btn-download-template', () => {
+        if (typeof XLSX === 'undefined') return;
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ Numero_Economico: 'ECO-001', Equipo: 'Centrífuga', Marca: 'Solbat', Modelo: 'J-600', Serie: 'SN-1', Unidad_Medica: 'Cancún', Ubicacion: 'Lab', Estado: 'Operativo' }]), 'Plantilla');
+        XLSX.writeFile(wb, 'Plantilla_COCEI.xlsx');
+      });
+      document.getElementById('bulk-file-input').onchange = async (e) => {
+        const f = e.target.files[0]; if (!f || typeof XLSX === 'undefined') return;
+        const wb = XLSX.read(await f.arrayBuffer());
+        state.pendingBulkRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+        document.getElementById('bulk-preview-summary').textContent = `${state.pendingBulkRows.length} filas listas`;
+        document.getElementById('bulk-preview-box').classList.remove('hidden');
+      };
+      bindClick('btn-confirm-bulk-import', async () => {
+        for (const r of state.pendingBulkRows) {
+          const folio = await nextUniqueFolio('COCEI-EQ', 'eqSeq');
+          await saveRecord('equipments', { id: `eq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, folio, economicNumber: r.Numero_Economico || '', name: r.Equipo || 'Equipo', brand: r.Marca || '', model: r.Modelo || '', serial: r.Serie || '', site: r.Unidad_Medica || '', location: r.Ubicacion || '', status: r.Estado || 'Operativo', nextPm: '', photos: [], photoData: '', createdAt: todayISO() });
+        }
+        state.pendingBulkRows = []; document.getElementById('bulk-preview-box').classList.add('hidden');
+        showToast('Importación completada.', 'success');
+      });
+
+      bindClick('btn-save-pm-alert-days', () => { state.meta.pmAlertDays = Number(document.getElementById('pm-alert-days-input').value || 30); saveLocalCache(); renderMaintenance(); renderDashboard(); });
+      bindClick('btn-qc-add-lab', () => { const v = document.getElementById('qc-new-lab-input').value.trim(); if (!v) return; if (!state.qc.labs.includes(v)) state.qc.labs.push(v); document.getElementById('qc-new-lab-input').value = ''; saveLocalCache(); renderQC(); });
+      bindClick('btn-export-qc-excel', () => {
+        if (typeof XLSX === 'undefined') return;
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.entries(state.qc.results).map(([lab, r]) => ({ Laboratorio: lab, ...r }))), 'QS6');
+        XLSX.writeFile(wb, `QS6_${state.qc.period}.xlsx`);
+      });
+      bindClick('btn-export-inv-excel', () => {
+        if (typeof XLSX === 'undefined') return;
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getScopedEquipments()), 'Inventario');
+        XLSX.writeFile(wb, `Inventario_${todayISO()}.xlsx`);
+      });
+      bindClick('btn-export-kpi-excel', () => document.getElementById('btn-export-inv-excel').click());
+      bindClick('btn-view-cards', () => { document.getElementById('inventory-cards-grid').classList.remove('hidden'); document.getElementById('inventory-table-wrapper').classList.add('hidden'); });
+      bindClick('btn-view-table', () => {
+        document.getElementById('inventory-cards-grid').classList.add('hidden'); document.getElementById('inventory-table-wrapper').classList.remove('hidden');
+        document.getElementById('inventory-tbody').innerHTML = getScopedEquipments().map(e => `<tr><td class="py-2 px-3 font-mono">${esc(e.folio)}</td><td class="py-2 px-3">${esc(e.brand)} ${esc(e.model)}</td><td class="py-2 px-3">${esc(e.serial)}</td><td class="py-2 px-3">${esc(e.site)}</td><td class="py-2 px-3">${esc(e.status)}</td><td class="py-2 px-3">${esc(e.nextPm || '')}</td><td class="py-2 px-3 text-right"><button type="button" onclick="window.appActions.openDrawer('${esc(e.id)}')" class="px-2 py-1 rounded bg-slate-900 text-white">Ver</button></td></tr>`).join('');
+      });
+      ['filter-search', 'filter-status'].forEach(id => document.getElementById(id)?.addEventListener('input', renderInventory));
+      bindClick('btn-trigger-window-print', () => window.print());
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindEvents();
+      const saved = (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { return null; } })();
+      if (saved?.workspaceId) { state.workspaceId = saved.workspaceId; document.getElementById('workspace-input').value = saved.workspaceId; }
+      loadLocalCache();
+      if (!state.users.length) {
+        state.users = [{ id: 'usr_admin_principal', name: 'Administrador Principal GRUPO COCEI', email: 'admin', passwordHash: await hashPassword('admin123'), role: 'Administrador Principal', site: 'Todas las unidades' }];
+      }
+      await initCloudSync();
+      if (saved?.user) enterApp(saved.user);
+    });
+  </script>
+</body>
+</html>
